@@ -1,0 +1,40 @@
+# ComfyUI工作流微服务依赖
+# 简化的微服务架构，专注于核心功能
+
+# 核心Web框架
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+starlette>=0.27.0
+
+# 数据验证和配置
+pydantic==2.5.0
+pydantic-settings==2.1.0
+
+# HTTP客户端
+aiohttp==3.9.1
+
+# YAML配置文件支持
+PyYAML==6.0.1
+
+# 环境变量
+python-dotenv==1.0.0
+
+# 文件处理
+aiofiles==23.2.1
+python-multipart==0.0.6
+
+# 图像处理
+Pillow==10.1.0
+
+# 类型注解
+typing-extensions==4.8.0
+
+# HTTP请求工具
+requests==2.31.0
+
+# 开发和测试工具（可选）
+pytest==7.4.3
+pytest-asyncio==0.21.1
+
+# 生产环境建议
+gunicorn>=21.2.0         # 生产WSGI服务器 

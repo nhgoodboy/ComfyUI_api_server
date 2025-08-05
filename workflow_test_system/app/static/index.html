@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ComfyUI Workflow Test System</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>ComfyUI Workflow Test System</h1>
+            <div class="connection-status">
+                <span id="connection-status">Disconnected</span>
+                <span class="system-status" id="system-status">Checking...</span>
+            </div>
+        </header>
+
+        <main class="main-content">
+            <!-- Control Panel -->
+            <section class="control-panel">
+                <h2>Control Panel</h2>
+                
+                <!-- Workflow Selection -->
+                <div class="workflow-selection">
+                    <label for="workflow-select">Select Workflow:</label>
+                    <select id="workflow-select">
+                        <option value="">Loading workflows...</option>
+                    </select>
+                    <button id="refresh-workflows" class="btn btn-secondary">Refresh</button>
+                </div>
+
+                <!-- Workflow Info -->
+                <div id="workflow-info" class="workflow-info" style="display: none;">
+                    <h3>Workflow Details</h3>
+                    <div id="workflow-details"></div>
+                </div>
+
+                <!-- Parameter Configuration -->
+                <div class="parameter-config">
+                    <h3>Parameter Configuration</h3>
+                    <div id="parameter-form">
+                        <p>Please select a workflow</p>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="action-buttons">
+                    <button id="execute-btn" class="btn btn-primary" disabled>Execute Workflow</button>
+                    <button id="cancel-btn" class="btn btn-danger" disabled>Cancel Task</button>
+                    <button id="clear-log-btn" class="btn btn-secondary">Clear Log</button>
+                </div>
+            </section>
+
+            <!-- Status Monitor -->
+            <section class="status-monitor">
+                <h2>Status Monitor</h2>
+                
+                <!-- Current Task -->
+                <div class="current-task">
+                    <h3>Current Task</h3>
+                    <div id="current-task-info">
+                        <p>No active task</p>
+                    </div>
+                    
+                    <!-- Progress Bar -->
+                    <div id="progress-container" class="progress-container" style="display: none;">
+                        <div class="progress-bar">
+                            <div id="progress-fill" class="progress-fill" style="width: 0%;"></div>
+                        </div>
+                        <div class="progress-text">
+                            <span id="progress-percentage">0%</span>
+                            <span id="progress-stage"></span>
+                        </div>
+                        <div id="progress-message" class="progress-message"></div>
+                    </div>
+                </div>
+
+                <!-- Task History -->
+                <div class="task-history">
+                    <h3>Task History</h3>
+                    <div class="task-controls">
+                        <button id="clear-history-btn" class="btn btn-secondary">Clear History</button>
+                        <span class="task-count">Total: <span id="task-count">0</span> tasks</span>
+                    </div>
+                    <div id="task-list" class="task-list">
+                        <p>No task history</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Results Section -->
+            <section class="results-section">
+                <h2>Results</h2>
+                <div id="results-container" class="results-container">
+                    <p>Results will appear here when tasks complete</p>
+                </div>
+            </section>
+
+            <!-- Log Section -->
+            <section class="log-section">
+                <h2>System Log</h2>
+                <div class="log-controls">
+                    <button id="auto-scroll-btn" class="btn btn-secondary active">Auto Scroll</button>
+                    <button id="export-log-btn" class="btn btn-secondary">Export Log</button>
+                </div>
+                <div id="log-container" class="log-container">
+                    <div id="log-output" class="log-output"></div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="system-info">
+                <h3>System Info</h3>
+                <div id="system-info-content">
+                    <div class="info-item">
+                        <label>Session ID:</label>
+                        <span id="session-id">Unknown</span>
+                    </div>
+                    <div class="info-item">
+                        <label>Connection:</label>
+                        <span id="ws-status">Disconnected</span>
+                    </div>
+                    <div class="info-item">
+                        <label>Active Tasks:</label>
+                        <span id="active-tasks">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="quick-actions">
+                <h3>Quick Actions</h3>
+                <button id="health-check-btn" class="btn btn-outline">Health Check</button>
+                <button id="system-stats-btn" class="btn btn-outline">System Stats</button>
+                <button id="list-files-btn" class="btn btn-outline">List Files</button>
+            </div>
+
+            <div class="test-actions">
+                <h3>API Test Functions</h3>
+                <button id="search-workflows-btn" class="btn btn-outline">Search Workflows</button>
+                <button id="get-task-status-btn" class="btn btn-outline">Get Task Status</button>
+                <button id="get-task-result-btn" class="btn btn-outline">Get Task Result</button>
+                <button id="get-image-info-btn" class="btn btn-outline">Get Image Info</button>
+                <button id="download-image-btn" class="btn btn-outline">Download Image</button>
+            </div>
+
+            <div class="shortcuts">
+                <h3>Keyboard Shortcuts</h3>
+                <div class="shortcut-list">
+                    <div class="shortcut-item">
+                        <kbd>Ctrl</kbd> + <kbd>Enter</kbd>
+                        <span>Execute Workflow</span>
+                    </div>
+                    <div class="shortcut-item">
+                        <kbd>Ctrl</kbd> + <kbd>K</kbd>
+                        <span>Clear Log</span>
+                    </div>
+                    <div class="shortcut-item">
+                        <kbd>F5</kbd>
+                        <span>Refresh Workflows</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Modal Dialog -->
+    <div id="modal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-title">Title</h3>
+                <span class="modal-close">&times;</span>
+            </div>
+            <div class="modal-body" id="modal-body">
+                Content
+            </div>
+            <div class="modal-footer">
+                <button id="modal-ok" class="btn btn-primary">OK</button>
+                <button id="modal-cancel" class="btn btn-secondary">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="loading" class="loading" style="display: none;">
+        <div class="loading-spinner"></div>
+        <p>Processing...</p>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
