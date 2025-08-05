@@ -7,20 +7,23 @@ RPC风格的微服务架构：专注于工作流处理的核心功能
 import asyncio
 import json
 import logging
+import logging.config
+import os
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Dict, List, Any
-import logging.config
-import time
+from typing import Dict, List, Any, Callable
+from uuid import uuid4
+from fastapi.responses import Response
 
-from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect, HTTPException
-from starlette.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 import uvicorn
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.cors import CORSMiddleware
 
 # 导入配置
-from app.config import get_settings, validate_config, AppConfig
+from app.config import get_settings, AppConfig
 
 # 导入RPC处理器
 from app.rpc.handler import rpc_handler
@@ -36,56 +39,59 @@ from app.services.workflow_task_service import WorkflowTaskService
 # 导入WebSocket推送管理器
 from app.utils.websocket_push import push_manager
 
+# 导入统一日志系统
+from app.utils.logging import get_logger, LoggingContextManager, LogCategory
+
 # 服务实例将在lifespan中创建并附加到app.state
 from app.models.api_models import HealthResponse
 
-# 日志将在lifespan中配置
-logger = logging.getLogger(__name__)
+# 获取结构化日志记录器
+logger = get_logger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """应用生命周期管理"""
     # --- 1. 初始化配置 ---
-    logger.info("应用启动流程开始...")
+    logger.info("应用启动流程开始", category=LogCategory.SYSTEM)
     settings = get_settings()
-    logger.info("配置加载完成。")
+    logger.info("配置加载完成", category=LogCategory.SYSTEM)
     
     # --- 2. 配置日志 ---
     logging.config.dictConfig(settings.get_logging_config())
-    logger.info("日志配置完成。")
+    logger.info("日志配置完成", category=LogCategory.SYSTEM)
     
     try:
         # --- 3. 启动时初始化 ---
-        logger.info("服务初始化开始...")
+        logger.info("服务初始化开始", category=LogCategory.SYSTEM)
 
         # 初始化服务
-        logger.debug("正在初始化 ComfyUI 服务...")
+        logger.debug("正在初始化 ComfyUI 服务", category=LogCategory.SYSTEM)
         comfyui_service = ComfyUIService()
         await comfyui_service.initialize()
-        logger.info("ComfyUI 服务初始化完成。")
+        logger.info("ComfyUI 服务初始化完成", category=LogCategory.SYSTEM)
 
-        logger.debug("正在初始化工作流注册表...")
+        logger.debug("正在初始化工作流注册表", category=LogCategory.SYSTEM)
         workflow_config_path = settings.storage.workflows_dir / "workflows.yaml"
         workflow_registry = WorkflowRegistry(
             config_file=str(workflow_config_path),
             comfyui_service=comfyui_service
         )
         app.state.workflow_registry = workflow_registry
-        logger.info("工作流注册表初始化完成。")
+        logger.info("工作流注册表初始化完成", category=LogCategory.SYSTEM)
 
         # RPC架构下专注于工作流处理
         # 文件访问和任务管理通过RPC方法提供
 
-        logger.debug("正在初始化工作流任务服务...")
+        logger.debug("正在初始化工作流任务服务", category=LogCategory.SYSTEM)
         workflow_task_service = WorkflowTaskService(
             comfyui_service=comfyui_service,
             workflow_registry=workflow_registry
         )
         app.state.workflow_task_service = workflow_task_service  # 标准服务状态名称
-        logger.info("工作流任务服务初始化完成。")
+        logger.info("工作流任务服务初始化完成", category=LogCategory.SYSTEM)
 
         # --- 4. 挂载服务到 app.state ---
-        logger.debug("正在将服务挂载到应用状态...")
+        logger.debug("正在将服务挂载到应用状态", category=LogCategory.SYSTEM)
         app.state.comfyui_service = comfyui_service
         app.state.workflow_registry = workflow_registry
         app.state.workflow_task_service = workflow_task_service  # 标准服务状态名称
@@ -101,14 +107,14 @@ async def lifespan(app: FastAPI):
         # 记录启动时间（用于系统统计）
         app.state.start_time = time.time()
 
-        logger.info("服务挂载完成。")
+        logger.info("服务挂载完成", category=LogCategory.SYSTEM)
         
-        logger.info("应用启动流程成功完成。")
+        logger.info("应用启动流程成功完成", category=LogCategory.SYSTEM)
         yield
         
     except Exception as e:
-        logger.error(f"应用启动过程中出现错误: {e}", exc_info=True)
-        logger.warning("部分服务可能不可用，但应用将继续运行")
+        logger.error("应用启动过程中出现错误", category=LogCategory.SYSTEM, error=e)
+        logger.warning("部分服务可能不可用，但应用将继续运行", category=LogCategory.SYSTEM)
         # 确保基础状态仍然设置
         if not hasattr(app.state, 'settings'):
             app.state.settings = settings
@@ -118,12 +124,12 @@ async def lifespan(app: FastAPI):
         
     finally:
         # --- 5. 关闭时清理 ---
-        logger.info("应用关闭流程开始...")
+        logger.info("应用关闭流程开始", category=LogCategory.SYSTEM)
         if hasattr(app.state, 'comfyui_service') and app.state.comfyui_service:
             await app.state.comfyui_service.close()
-            logger.info("ComfyUI 服务已关闭。")
+            logger.info("ComfyUI 服务已关闭", category=LogCategory.SYSTEM)
         
-        logger.info("应用关闭流程完成。")
+        logger.info("应用关闭流程完成", category=LogCategory.SYSTEM)
 
 # 在lifespan之外获取配置，用于FastAPI应用的初始化
 # get_settings() 是带缓存的，所以不会重复创建实例
@@ -146,8 +152,6 @@ app.add_middleware(
 )
 
 # 添加静态文件服务用于输出图片访问
-from fastapi.staticfiles import StaticFiles
-import os
 
 # 确保输出目录存在
 outputs_dir = "outputs"
@@ -166,25 +170,39 @@ app.mount("/outputs", StaticFiles(directory=outputs_dir), name="outputs")
 # 使用 files.get_output_image, files.get_output_image_info, files.list_output_images 等RPC方法
 
 @app.middleware("http")
-async def log_requests(request: Request, call_next):
+async def log_requests(request: Request, call_next: Callable) -> Response:
     """请求日志中间件"""
     start_time = time.time()
     
-    # 记录请求（过滤健康检查请求）
-    if not (request.url.path == "/rpc" and request.method == "POST"):
-        logger.info(f"请求开始: {request.method} {request.url}")
+    # 生成请求ID并设置上下文
+    request_id = str(uuid4())
     
-    response = await call_next(request)
-    
-    # 记录响应（过滤健康检查请求）
-    process_time = time.time() - start_time
-    if not (request.url.path == "/rpc" and request.method == "POST"):
-        logger.info(f"请求完成: {request.method} {request.url} - {response.status_code} - {process_time:.3f}s")
+    with LoggingContextManager(request_id=request_id):
+        # 记录请求开始（过滤健康检查请求）
+        if not (request.url.path == "/rpc" and request.method == "POST"):
+            logger.request_start(
+                method=request.method,
+                url=str(request.url),
+                user_agent=request.headers.get("user-agent"),
+                client_ip=request.client.host if request.client else None
+            )
+        
+        response = await call_next(request)
+        
+        # 记录请求完成（过滤健康检查请求）
+        duration = time.time() - start_time
+        if not (request.url.path == "/rpc" and request.method == "POST"):
+            logger.request_end(
+                method=request.method,
+                url=str(request.url),
+                status_code=response.status_code,
+                duration=duration
+            )
     
     return response
 
 @app.post("/rpc")
-async def rpc_endpoint(request: Request):
+async def rpc_endpoint(request: Request) -> JSONResponse:
     """RPC端点 - 处理所有RPC请求"""
     try:
         # 解析请求体
@@ -213,7 +231,7 @@ async def rpc_endpoint(request: Request):
             }
         )
     except Exception as e:
-        logger.error(f"RPC端点异常: {str(e)}", exc_info=True)
+        logger.error("RPC端点异常", category=LogCategory.RPC, error=e)
         return JSONResponse(
             status_code=500,
             content={
@@ -226,7 +244,7 @@ async def rpc_endpoint(request: Request):
         )
 
 @app.get("/")
-async def root(request: Request):
+async def root(request: Request) -> Dict[str, Any]:
     """根端点 - 提供API概览"""
     settings: AppConfig = request.app.state.settings
     
@@ -301,12 +319,14 @@ async def health_check(request: Request):
     )
 
 @app.websocket("/ws/{client_id}")
-async def websocket_endpoint(websocket: WebSocket, client_id: str):
+async def websocket_endpoint(websocket: WebSocket, client_id: str) -> None:
     """WebSocket端点 - 为客户端提供实时工作流状态推送
     
-    client_id 可以是:
-    - request_id: 特定请求的连接
-    - "workflow_test_system": 服务级连接
+    Args:
+        websocket: WebSocket连接实例
+        client_id: 客户端ID，可以是:
+            - request_id: 特定请求的连接
+            - "workflow_test_system": 服务级连接
     """
     await push_manager.connect(websocket, client_id)
     try:
@@ -317,7 +337,7 @@ async def websocket_endpoint(websocket: WebSocket, client_id: str):
                 # 可以处理心跳消息
                 if message == "ping":
                     await websocket.send_text("pong")
-            except:
+            except WebSocketDisconnect:
                 break
     except WebSocketDisconnect:
         pass
@@ -325,9 +345,18 @@ async def websocket_endpoint(websocket: WebSocket, client_id: str):
         push_manager.disconnect(client_id)
 
 @app.exception_handler(Exception)
-async def global_exception_handler(request: Request, exc: Exception):
+async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     """全局异常处理器"""
-    logger.error(f"未处理的异常: {request.method} {request.url} - {exc}", exc_info=True)
+    logger.error(
+        "未处理的异常",
+        category=LogCategory.SYSTEM,
+        extra_data={
+            "method": request.method,
+            "url": str(request.url),
+            "client_ip": request.client.host if request.client else None
+        },
+        error=exc
+    )
     
     return JSONResponse(
         status_code=500,

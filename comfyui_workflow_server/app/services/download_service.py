@@ -39,10 +39,6 @@ class DownloadService:
         # 存储路径
         self.temp_dir = self.settings.storage.uploads_dir / "temp"
         self.inputs_dir = self.settings.storage.uploads_dir / "inputs"
-        
-        # 确保目录存在
-        self.temp_dir.mkdir(exist_ok=True, parents=True)
-        self.inputs_dir.mkdir(exist_ok=True, parents=True)
     
     async def __aenter__(self):
         """异步上下文管理器入口"""
@@ -415,5 +411,5 @@ class DownloadService:
             await self._ensure_session()
             async with self._session.head(url, allow_redirects=True) as response:
                 return response.status == 200
-        except:
+        except Exception:
             return False

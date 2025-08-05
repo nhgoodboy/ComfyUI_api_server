@@ -126,11 +126,14 @@ class ComfyUIService:
             self.is_initialized = True
             logger.info("ComfyUI服务初始化完成 (HTTP和WebSocket)")
             
+        except (ComfyUIConnectionError, ComfyUIAPIError) as e:
+            self.is_initialized = False
+            self.health_status = False
+            logger.error(f"ComfyUI连接失败: {e}. 服务将以非连接模式运行。")
         except Exception as e:
             self.is_initialized = False
             self.health_status = False
             logger.error(f"ComfyUI初始化失败: {e}. 服务将以非连接模式运行。")
-            # 不再向上抛出异常
     
     async def close(self):
         """关闭连接"""

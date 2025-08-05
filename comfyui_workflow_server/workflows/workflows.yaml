@@ -67,4 +67,29 @@ workflows:
         description: "融合效果描述"
         default: "person in scenic environment, natural integration"
         node_path: "27.inputs.text"
-        required: false 
+        required: false
+
+  face_swap:
+    name: "人脸替换"
+    description: "将参考图像中的人脸特征应用到原始图像上，实现人脸替换效果"
+    template_file: "face_swap.json"
+    estimated_time: 60
+    tags: ["人脸替换", "InstantID", "人脸交换", "AI换脸"]
+    version: "1.0.0"
+    
+    parameters:
+      reference_image:
+        type: "file"
+        description: "参考图像（提供人脸特征的图片）"
+        node_path: "49.inputs.image"
+        required: true
+        validation:
+          accept: ["jpg", "jpeg", "png", "webp"]
+      
+      target_image:
+        type: "file"
+        description: "目标图像（需要被替换人脸的原始图片）"
+        node_path: "40.inputs.image"
+        required: true
+        validation:
+          accept: ["jpg", "jpeg", "png", "webp"] 

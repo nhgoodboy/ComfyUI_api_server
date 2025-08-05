@@ -65,7 +65,7 @@ class UniversalWorkflowExecutor(BaseWorkflow):
             description=self.workflow_config.description,
             version=self.workflow_config.version,
             workflow_type=WorkflowType.IMAGE_TO_IMAGE,  # 可以从配置中读取
-            author="ComfyUI工作流服务器",
+            author="Dreamera Contributors",
             tags=self.workflow_config.tags,
             parameters=workflow_parameters,
             input_types=self._extract_input_types(),

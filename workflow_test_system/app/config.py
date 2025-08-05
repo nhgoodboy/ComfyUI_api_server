@@ -20,7 +20,10 @@ class Settings(BaseSettings):
     # 测试系统自身配置
     TEST_SYSTEM_HOST: str = "0.0.0.0"
     TEST_SYSTEM_PORT: int = 8001
-    SESSION_SECRET_KEY: str = "workflow-test-system-secret-key"
+    SESSION_SECRET_KEY: str = Field(
+        default="change-me-in-production",
+        description="会话密钥，生产环境必须更改"
+    )
     LOG_LEVEL: str = "INFO"
     DEBUG: bool = False
 

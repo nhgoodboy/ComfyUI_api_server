@@ -45,7 +45,7 @@ USER appuser
 EXPOSE 8000
 
 # 添加标签
-LABEL maintainer="ComfyUI Workflow Server Team" \
+LABEL maintainer="Dreamera Contributors" \
       version="2.0.0" \
       description="ComfyUI工作流处理服务器 - RPC风格的微服务架构"
 

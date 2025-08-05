@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 class WorkflowConfig:
     """工作流任务配置"""
     
-    def __init__(self):
+    def __init__(self) -> None:
         self.max_concurrent_tasks = int(os.getenv("MAX_CONCURRENT_WORKFLOWS", "3"))
         self.task_timeout = int(os.getenv("WORKFLOW_TASK_TIMEOUT", "300"))
         self.status_check_interval = int(os.getenv("WORKFLOW_STATUS_CHECK_INTERVAL", "2"))
@@ -27,7 +27,7 @@ class WorkflowConfig:
 class WebSocketConfig:
     """WebSocket配置"""
     
-    def __init__(self):
+    def __init__(self) -> None:
         self.connection_timeout = int(os.getenv("WEBSOCKET_CONNECTION_TIMEOUT", "30"))
         self.ping_interval = int(os.getenv("WEBSOCKET_PING_INTERVAL", "30"))
         self.ping_timeout = int(os.getenv("WEBSOCKET_PING_TIMEOUT", "10"))
@@ -38,7 +38,7 @@ class WebSocketConfig:
 class MonitoringConfig:
     """监控配置"""
     
-    def __init__(self):
+    def __init__(self) -> None:
         self.health_check_interval = int(os.getenv("HEALTH_CHECK_INTERVAL", "30"))
         self.enable_detailed_stats = os.getenv("ENABLE_DETAILED_STATS", "true").lower() == "true"
         
@@ -53,7 +53,7 @@ class MonitoringConfig:
 class SecurityConfig:
     """安全配置"""
     
-    def __init__(self):
+    def __init__(self) -> None:
         self.enable_rate_limiting = os.getenv("ENABLE_RATE_LIMITING", "false").lower() == "true"
         self.max_requests_per_minute = int(os.getenv("MAX_REQUESTS_PER_MINUTE", "60"))
         self.check_file_mime_type = os.getenv("CHECK_FILE_MIME_TYPE", "true").lower() == "true"
@@ -63,7 +63,7 @@ class SecurityConfig:
 class ComfyUIConfig:
     """ComfyUI服务配置"""
     
-    def __init__(self):
+    def __init__(self) -> None:
         self.host = os.getenv("COMFYUI_HOST", "127.0.0.1")
         self.port = int(os.getenv("COMFYUI_PORT", "8188"))
         self.timeout = int(os.getenv("COMFYUI_TIMEOUT", "300"))
@@ -90,7 +90,7 @@ class ComfyUIConfig:
 class StorageConfig:
     """存储配置"""
     
-    def __init__(self):
+    def __init__(self) -> None:
         self.uploads_dir = Path(os.getenv("UPLOADS_DIR", "uploads"))
         self.outputs_dir = Path(os.getenv("OUTPUTS_DIR", "outputs"))
         self.workflows_dir = Path(os.getenv("WORKFLOWS_DIR", "workflows"))
@@ -118,7 +118,7 @@ class StorageConfig:
 class AppConfig:
     """应用主配置类"""
     
-    def __init__(self):
+    def __init__(self) -> None:
         # 基础配置
         self.host = os.getenv("HOST", "0.0.0.0")
         self.port = int(os.getenv("PORT", "8000"))
@@ -183,45 +183,18 @@ class AppConfig:
     
     def get_logging_config(self) -> Dict[str, Any]:
         """获取日志配置"""
-        if self.log_format == "json":
-            formatter_config = {
-                "format": '{"timestamp": "%(asctime)s", "level": "%(levelname)s", "logger": "%(name)s", "message": "%(message)s"}'
-            }
-        else:
-            formatter_config = {
-                "format": "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-            }
+        from .utils.logging import setup_logging_config
         
-        return {
-            "version": 1,
-            "disable_existing_loggers": False,
-            "formatters": {
-                "default": formatter_config
-            },
-            "handlers": {
-                "console": {
-                    "class": "logging.StreamHandler",
-                    "formatter": "default",
-                    "level": self.log_level
-                }
-            },
-            "root": {
-                "level": self.log_level,
-                "handlers": ["console"]
-            },
-            "loggers": {
-                "uvicorn": {
-                    "level": "INFO",
-                    "handlers": ["console"],
-                    "propagate": False
-                },
-                "fastapi": {
-                    "level": "INFO",
-                    "handlers": ["console"],
-                    "propagate": False
-                }
-            }
-        }
+        # 确定日志文件路径
+        log_dir = Path("logs") if not self.is_production() else Path("/app/logs")
+        
+        return setup_logging_config(
+            log_level=self.log_level,
+            log_format=self.log_format,
+            log_dir=log_dir,
+            max_file_size=20 * 1024 * 1024,  # 20MB
+            backup_count=10
+        )
     
     def get_fastapi_config(self) -> Dict[str, Any]:
         """获取FastAPI配置"""

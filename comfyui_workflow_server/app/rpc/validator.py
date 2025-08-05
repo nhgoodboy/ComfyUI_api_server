@@ -5,7 +5,9 @@ RPC参数验证器
 """
 
 import logging
-from typing import Any, Dict, Optional, Type, get_type_hints
+import re
+from typing import Any, Dict, Optional, Type, get_type_hints, List
+from urllib.parse import urlparse
 from pydantic import BaseModel, ValidationError
 from .exceptions import RPCInvalidParams
 
@@ -16,7 +18,7 @@ class RPCValidator:
     """RPC参数验证器"""
     
     @staticmethod
-    def validate_required_fields(params: Dict[str, Any], required_fields: list[str]):
+    def validate_required_fields(params: Dict[str, Any], required_fields: List[str]) -> None:
         """验证必需字段"""
         missing_fields = []
         for field in required_fields:
@@ -102,3 +104,95 @@ class RPCValidator:
                 field="validation",
                 value=errors
             )
+    
+    @staticmethod
+    def validate_positive_integer(value: Any, field_name: str, max_value: Optional[int] = None) -> None:
+        """验证正整数"""
+        if not isinstance(value, int) or value <= 0:
+            raise RPCInvalidParams(
+                message=f"{field_name}必须是正整数",
+                field=field_name,
+                value=value
+            )
+        
+        if max_value and value > max_value:
+            raise RPCInvalidParams(
+                message=f"{field_name}不能超过{max_value}",
+                field=field_name,
+                value=value
+            )
+    
+    @staticmethod
+    def validate_string_length(value: Any, field_name: str, min_length: int = 0, max_length: int = 1000) -> None:
+        """验证字符串长度"""
+        if not isinstance(value, str):
+            raise RPCInvalidParams(
+                message=f"{field_name}必须是字符串",
+                field=field_name,
+                value=value
+            )
+        
+        if len(value) < min_length:
+            raise RPCInvalidParams(
+                message=f"{field_name}长度不能少于{min_length}字符",
+                field=field_name,
+                value=value
+            )
+        
+        if len(value) > max_length:
+            raise RPCInvalidParams(
+                message=f"{field_name}长度不能超过{max_length}字符",
+                field=field_name,
+                value=value
+            )
+    
+    @staticmethod
+    def validate_numeric_range(value: Any, field_name: str, min_value: Optional[float] = None, max_value: Optional[float] = None) -> None:
+        """验证数值范围"""
+        if not isinstance(value, (int, float)):
+            raise RPCInvalidParams(
+                message=f"{field_name}必须是数值",
+                field=field_name,
+                value=value
+            )
+        
+        if min_value is not None and value < min_value:
+            raise RPCInvalidParams(
+                message=f"{field_name}不能小于{min_value}",
+                field=field_name,
+                value=value
+            )
+        
+        if max_value is not None and value > max_value:
+            raise RPCInvalidParams(
+                message=f"{field_name}不能大于{max_value}",
+                field=field_name,
+                value=value
+            )
+    
+    @staticmethod
+    def validate_workflow_params(params: Dict[str, Any]) -> None:
+        """验证工作流参数字典"""
+        if not isinstance(params, dict):
+            raise RPCInvalidParams(
+                message="工作流参数必须是字典类型",
+                field="params",
+                value=params
+            )
+        
+        # 限制参数数量
+        if len(params) > 50:
+            raise RPCInvalidParams(
+                message="工作流参数数量不能超过50个",
+                field="params",
+                value=len(params)
+            )
+        
+        # 验证参数键名
+        for key in params.keys():
+            if not isinstance(key, str) or len(key) > 100:
+                raise RPCInvalidParams(
+                    message="参数键名必须是字符串且长度不超过100字符",
+                    field=f"params.{key}",
+                    value=key
+                )
